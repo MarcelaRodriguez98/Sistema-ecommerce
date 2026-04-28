@@ -13,6 +13,7 @@ $checkoutDefaults = [
     'ciudad' => '',
     'metodo' => '',
 ];
+$checkoutStorageKey = 'checkout_cliente_datos_' . (int) $usuario_id;
 
 $userColumns = ['nombre', 'email', 'celular'];
 $hasCedulaColumn = false;
@@ -183,7 +184,8 @@ if ($checkoutDefaults['metodo'] !== '') {
 <script>
 let carrito = JSON.parse(localStorage.getItem('carrito')) || [];
 const defaultsFromServer = <?= json_encode($checkoutDefaults, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
-const datosGuardados = JSON.parse(localStorage.getItem('checkout_cliente_datos') || '{}');
+const checkoutStorageKey = <?= json_encode($checkoutStorageKey, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+const datosGuardados = JSON.parse(localStorage.getItem(checkoutStorageKey) || '{}');
 let totalGlobal = 0;
 
 function renderCarrito() {
@@ -249,7 +251,7 @@ function guardarDatosFormulario() {
         ciudad: form.ciudad.value.trim(),
         metodo: form.metodo.value
     };
-    localStorage.setItem('checkout_cliente_datos', JSON.stringify(datos));
+    localStorage.setItem(checkoutStorageKey, JSON.stringify(datos));
 }
 
 function aplicarDatosPorDefecto() {
@@ -257,9 +259,24 @@ function aplicarDatosPorDefecto() {
     if (!form) return;
 
     const iniciales = {
-        ...defaultsFromServer,
-        ...datosGuardados
+        ...defaultsFromServer
     };
+
+    Object.keys(iniciales).forEach((key) => {
+        const valorGuardado = datosGuardados[key];
+        if (typeof valorGuardado !== 'string') {
+            return;
+        }
+        if (key === 'metodo') {
+            if (valorGuardado !== '') {
+                iniciales[key] = valorGuardado;
+            }
+            return;
+        }
+        if (valorGuardado.trim() !== '') {
+            iniciales[key] = valorGuardado;
+        }
+    });
 
     form.nombre.value = iniciales.nombre || '';
     form.cedula.value = iniciales.cedula || '';

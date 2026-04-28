@@ -11,7 +11,17 @@ if (!isset($_SESSION['rol']) || !in_array(strtolower(trim($_SESSION['rol'])), ['
 if (!isset($_GET['ajax'])) {
     try {
         $ultimoPedidoActual = (int)$conexion->query("SELECT COALESCE(MAX(id), 0) FROM pedidos")->fetchColumn();
-        $_SESSION['vendedor_last_seen_order_id'] = $ultimoPedidoActual;
+        $usuarioId = (int)($_SESSION['id'] ?? 0);
+        if ($usuarioId > 0) {
+            $hasLastSeenColumn = (bool)$conexion->query("SHOW COLUMNS FROM usuarios LIKE 'ultimo_pedido_visto_id'")->fetchColumn();
+            if ($hasLastSeenColumn) {
+                $stmtVista = $conexion->prepare("UPDATE usuarios SET ultimo_pedido_visto_id = :ultimo WHERE id = :id");
+                $stmtVista->bindValue(':ultimo', $ultimoPedidoActual, PDO::PARAM_INT);
+                $stmtVista->bindValue(':id', $usuarioId, PDO::PARAM_INT);
+                $stmtVista->execute();
+            }
+            $_SESSION['vendedor_last_seen_order_id'] = $ultimoPedidoActual;
+        }
     } catch (Throwable $e) {
         // Si falla la consulta, no interrumpir la vista de pedidos.
     }

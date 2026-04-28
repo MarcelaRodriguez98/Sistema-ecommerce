@@ -1,6 +1,19 @@
 <?php
 $pageTitle = 'Direcciones';
-require_once __DIR__ . '/cliente_header.php';
+if (!isset($_SESSION)) {
+    session_start();
+}
+if (!isset($_SESSION['rol']) || strtolower(trim($_SESSION['rol'])) !== 'cliente') {
+    header('Location: /KorePrime/public/login.php');
+    exit;
+}
+require_once __DIR__ . '/../config/conexion.php';
+
+$usuario_id = $_SESSION['id'] ?? null;
+if (!$usuario_id) {
+    header('Location: /KorePrime/public/login.php');
+    exit;
+}
 
 $sqlCreate = "CREATE TABLE IF NOT EXISTS direcciones (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -51,6 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':principal' => $principal,
             ]);
         }
+
+        header('Location: /KorePrime/cliente/direcciones.php');
+        exit;
     }
 
     if (isset($_POST['accion']) && $_POST['accion'] === 'actualizar_direccion') {
@@ -101,10 +117,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['accion']) && $_POST['accion'] === 'marcar_principal') {
         $direccionId = (int)($_POST['direccion_id'] ?? 0);
-        $conexion->prepare('UPDATE direcciones SET es_principal = 0 WHERE usuario_id = :usuario_id')
-            ->execute([':usuario_id' => $usuario_id]);
-        $conexion->prepare('UPDATE direcciones SET es_principal = 1 WHERE id = :id AND usuario_id = :usuario_id')
-            ->execute([':id' => $direccionId, ':usuario_id' => $usuario_id]);
+        if ($direccionId > 0) {
+            $conexion->prepare('UPDATE direcciones SET es_principal = 0 WHERE usuario_id = :usuario_id')
+                ->execute([':usuario_id' => $usuario_id]);
+            $conexion->prepare('UPDATE direcciones SET es_principal = 1 WHERE id = :id AND usuario_id = :usuario_id')
+                ->execute([':id' => $direccionId, ':usuario_id' => $usuario_id]);
+        }
 
         header('Location: /KorePrime/cliente/direcciones.php');
         exit;
@@ -129,6 +147,8 @@ if ($editarId > 0) {
 }
 
 $esEdicion = $direccionEdicion !== null;
+
+require_once __DIR__ . '/cliente_header.php';
 ?>
 
 <div class="section-card">

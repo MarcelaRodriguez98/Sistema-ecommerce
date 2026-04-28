@@ -27,10 +27,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $rol = strtolower(trim($usuario["rol"]));
 
             if ($password === $dbPassword || password_verify($password, $dbPassword)) {
-
-                $_SESSION["id"] = $usuario["id"];
-                $_SESSION["nombre"] = $usuario["nombre"];
+                session_regenerate_id(true);
+                $_SESSION = [];
+                $_SESSION["id"] = (int)$usuario["id"];
+                $_SESSION["nombre"] = (string)$usuario["nombre"];
                 $_SESSION["rol"] = $rol;
+                $_SESSION["foto_perfil"] = (string)($usuario["foto_perfil"] ?? '');
 
                 
                 if ($rol === 'administrador') {

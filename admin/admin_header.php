@@ -51,22 +51,46 @@ $menuItems = [
 
 $adminDisplayName = trim((string)($_SESSION['nombre'] ?? 'Administrador'));
 $pedidosNoRevisados = 0;
+$lastSeenSessionKey = 'admin_last_seen_order_id';
 
 try {
     if (!isset($conexion)) {
         require_once __DIR__ . '/../config/conexion.php';
     }
 
-    if (!isset($_SESSION['admin_last_seen_order_id'])) {
+    $adminUsuarioId = (int)($_SESSION['id'] ?? 0);
+    if ($adminUsuarioId > 0) {
         $ultimoPedidoActual = (int)$conexion->query("SELECT COALESCE(MAX(id), 0) FROM pedidos")->fetchColumn();
-        $_SESSION['admin_last_seen_order_id'] = $ultimoPedidoActual;
-    }
 
-    $ultimoVisto = (int)($_SESSION['admin_last_seen_order_id'] ?? 0);
-    $stmtNoRevisados = $conexion->prepare("SELECT COUNT(*) FROM pedidos WHERE id > :ultimo_visto");
-    $stmtNoRevisados->bindValue(':ultimo_visto', $ultimoVisto, PDO::PARAM_INT);
-    $stmtNoRevisados->execute();
-    $pedidosNoRevisados = (int)$stmtNoRevisados->fetchColumn();
+        $hasLastSeenColumn = (bool)$conexion->query("SHOW COLUMNS FROM usuarios LIKE 'ultimo_pedido_visto_id'")->fetchColumn();
+        if ($hasLastSeenColumn) {
+            $stmtVista = $conexion->prepare("SELECT COALESCE(ultimo_pedido_visto_id, 0) FROM usuarios WHERE id = :id LIMIT 1");
+            $stmtVista->bindValue(':id', $adminUsuarioId, PDO::PARAM_INT);
+            $stmtVista->execute();
+            $ultimoVisto = (int)($stmtVista->fetchColumn() ?? 0);
+        } else {
+            if (!isset($_SESSION[$lastSeenSessionKey])) {
+                $_SESSION[$lastSeenSessionKey] = $ultimoPedidoActual;
+            }
+            $ultimoVisto = (int)($_SESSION[$lastSeenSessionKey] ?? 0);
+        }
+
+        if ($ultimoVisto < 0 || $ultimoVisto > $ultimoPedidoActual) {
+            $ultimoVisto = $ultimoPedidoActual;
+            if ($hasLastSeenColumn) {
+                $stmtFixVista = $conexion->prepare("UPDATE usuarios SET ultimo_pedido_visto_id = :ultimo WHERE id = :id");
+                $stmtFixVista->bindValue(':ultimo', $ultimoVisto, PDO::PARAM_INT);
+                $stmtFixVista->bindValue(':id', $adminUsuarioId, PDO::PARAM_INT);
+                $stmtFixVista->execute();
+            }
+            $_SESSION[$lastSeenSessionKey] = $ultimoVisto;
+        }
+
+        $stmtNoRevisados = $conexion->prepare("SELECT COUNT(*) FROM pedidos WHERE id > :ultimo_visto");
+        $stmtNoRevisados->bindValue(':ultimo_visto', $ultimoVisto, PDO::PARAM_INT);
+        $stmtNoRevisados->execute();
+        $pedidosNoRevisados = (int)$stmtNoRevisados->fetchColumn();
+    }
 } catch (Throwable $e) {
     $pedidosNoRevisados = 0;
 }

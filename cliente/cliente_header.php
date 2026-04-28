@@ -15,20 +15,15 @@ if (!$usuario_id) {
 }
 
 $fotoPerfilSrc = '';
-if (!empty($_SESSION['foto_perfil'])) {
-    $fotoPerfilSrc = strpos($_SESSION['foto_perfil'], '/') === 0
-        ? $_SESSION['foto_perfil']
-        : '/KorePrime/' . ltrim($_SESSION['foto_perfil'], '/');
-} else {
-    $stmtFoto = $conexion->prepare('SELECT foto_perfil FROM usuarios WHERE id = :id LIMIT 1');
-    $stmtFoto->bindParam(':id', $usuario_id, PDO::PARAM_INT);
-    $stmtFoto->execute();
-    $fotoPerfil = $stmtFoto->fetchColumn();
-    if (!empty($fotoPerfil)) {
-        $fotoPerfilSrc = strpos($fotoPerfil, '/') === 0
-            ? $fotoPerfil
-            : '/KorePrime/' . ltrim($fotoPerfil, '/');
-    }
+$stmtFoto = $conexion->prepare('SELECT foto_perfil FROM usuarios WHERE id = :id LIMIT 1');
+$stmtFoto->bindParam(':id', $usuario_id, PDO::PARAM_INT);
+$stmtFoto->execute();
+$fotoPerfil = (string)($stmtFoto->fetchColumn() ?? '');
+$_SESSION['foto_perfil'] = $fotoPerfil;
+if ($fotoPerfil !== '') {
+    $fotoPerfilSrc = strpos($fotoPerfil, '/') === 0
+        ? $fotoPerfil
+        : '/KorePrime/' . ltrim($fotoPerfil, '/');
 }
 
 $pageTitle = $pageTitle ?? 'Panel cliente';
